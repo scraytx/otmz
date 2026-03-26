@@ -389,6 +389,24 @@ function App() {
     setShowReviewForm(false)
   }
 
+  function handleHideReview(reviewToHide: ReviewRecord) {
+    if (currentUsername !== DEFAULT_ADMIN.username) {
+      return
+    }
+
+    const updatedReviews = reviews.filter(
+      (review) =>
+        !(
+          review.username === reviewToHide.username &&
+          review.message === reviewToHide.message &&
+          review.createdAt === reviewToHide.createdAt
+        ),
+    )
+
+    setReviews(updatedReviews)
+    window.localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(updatedReviews))
+  }
+
   function handleCreateUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -1238,8 +1256,13 @@ function App() {
                 : 'ScraytX Otimizações'}
             </h1>
             <p className="showcase-copy">
-              Está cansado da mira tremendo e do FPS caindo? Clique em Comprar
-              agora arquivos e seja feliz!
+              Cansado da mira tremendo e do FPS despencando nas horas mais
+              importantes? 😤 Chega de travamentos, quedas e desvantagem nas
+              partidas! Com a minha otimização, seu jogo roda mais liso,
+              responsivo e pronto pra competir de verdade ⚡ Mais desempenho,
+              mais estabilidade e muito mais controle nas suas jogadas. 👉
+              Clique em Comprar agora e sinta a diferença na hora! Seu PC no
+              máximo - e você no topo do game 🚀
             </p>
           </div>
 
@@ -1455,7 +1478,18 @@ function App() {
             {reviews.length ? (
               reviews.map((review) => (
                 <article className="review-item" key={`${review.username}-${review.createdAt}`}>
-                  <strong>{review.username}</strong>
+                  <div className="review-item__header">
+                    <strong>{review.username}</strong>
+                    {isAdmin ? (
+                      <button
+                        className="ghost-button review-item__action"
+                        type="button"
+                        onClick={() => handleHideReview(review)}
+                      >
+                        Ocultar feedback
+                      </button>
+                    ) : null}
+                  </div>
                   <p>{review.message}</p>
                 </article>
               ))

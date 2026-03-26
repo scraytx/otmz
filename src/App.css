@@ -1094,12 +1094,25 @@
   background: rgba(18, 22, 36, 0.88);
 }
 
+.review-item__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .review-item strong {
   color: var(--text-high);
 }
 
 .review-item p {
   color: var(--text-soft);
+}
+
+.review-item__action {
+  padding: 8px 12px;
+  font-size: 0.78rem;
+  white-space: nowrap;
 }
 
 .admin-form {
