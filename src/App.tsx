@@ -11,6 +11,7 @@ type UserRecord = {
   spotifyExpiresAt?: number
   optimizationExpiresAt?: number
   welcomeGiftClaimed?: boolean
+  discountCouponClaimed?: boolean
 }
 
 type ReviewRecord = {
@@ -23,6 +24,9 @@ type PanelStat = {
   label: string
   value: string
   helper?: string
+  ctaLabel?: string
+  ctaHref?: string
+  ctaAction?: 'coupon'
 }
 
 const DEFAULT_ADMIN: UserRecord = {
@@ -37,36 +41,36 @@ const ADMIN_ACTIVITY_KEY = 'scraytx-admin-activity'
 const ADMIN_ACTIVITY_TIMEOUT_MS = 15000
 
 const quickActions = [
-  'Login com checkpoint rapido',
-  'Sincronizacao segura em nuvem',
+  'Login com checkpoint rápido',
+  'Sincronização segura em nuvem',
   'Eventos e drops da temporada',
 ]
 
 const squads = [
   { label: 'Rank atual', value: 'Diamond II' },
-  { label: 'Esquadrao online', value: '08 players' },
-  { label: 'Ping medio', value: '12 ms' },
+  { label: 'Esquadrão online', value: '08 jogadores' },
+  { label: 'Ping médio', value: '12 ms' },
 ]
 
 const panelStats: PanelStat[] = [
-  { label: 'Otimizacoes ativas', value: '12' },
+  { label: 'Produtos entregues', value: '12' },
   { label: 'Perfis liberados', value: '37' },
   { label: 'Fila de suporte', value: '03' },
-  { label: 'Boost medio', value: '+24%' },
+  { label: 'Boost médio', value: '+24%' },
 ]
 
 const panelCards = [
   {
     title: 'Entrega Discord',
-    text: 'Libere cargos, envie instrucoes e acompanhe quem recebeu acesso.',
+    text: 'Libere cargos, envie instruções e acompanhe quem recebeu acesso.',
   },
   {
     title: 'Fila de pedidos',
-    text: 'Visualize pagamentos pendentes e quem ja pode entrar na area VIP.',
+    text: 'Visualize pagamentos pendentes e quem já pode entrar na área VIP.',
   },
   {
     title: 'Pacotes premium',
-    text: 'Organize presets por jogo, versao e nivel de otimizacao.',
+    text: 'Organize presets por jogo, versão e nível de otimização.',
   },
 ]
 
@@ -178,6 +182,10 @@ function hasSuperAccess(username: string) {
   return username === DEFAULT_ADMIN.username
 }
 
+function getDiscountCouponCode(username: string) {
+  return `SCRAYT5-${username.slice(0, 4).toUpperCase()}`
+}
+
 function App() {
   const [storedUsers, setStoredUsers] = useState<UserRecord[]>(() => [
     DEFAULT_ADMIN,
@@ -190,12 +198,15 @@ function App() {
   const [countdownNow, setCountdownNow] = useState(Date.now())
   const [adminLastSeen, setAdminLastSeen] = useState(() => readAdminLastSeen())
   const [accessDaysDrafts, setAccessDaysDrafts] = useState<Record<string, string>>({})
+  const [passwordDrafts, setPasswordDrafts] = useState<Record<string, string>>({})
   const [purchaseTarget, setPurchaseTarget] = useState<'spotify' | 'optimization' | null>(null)
   const [welcomePopup, setWelcomePopup] = useState('')
+  const [couponPopup, setCouponPopup] = useState('')
   const [reviews, setReviews] = useState<ReviewRecord[]>([])
   const [showReviewForm, setShowReviewForm] = useState(false)
   const [reviewMessage, setReviewMessage] = useState('')
   const [reviewError, setReviewError] = useState('')
+  const [userSearch, setUserSearch] = useState('')
   const [showEmulators, setShowEmulators] = useState(false)
   const [showWindowsIso, setShowWindowsIso] = useState(false)
   const [showHudSensi, setShowHudSensi] = useState(false)
@@ -300,7 +311,7 @@ function App() {
       setStoredUsers(updatedUsers)
       window.localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updatedUsers))
       setWelcomePopup(
-        `Bem-vindo ${matchedUser.username}! Seu primeiro login liberou 5 dias de brinde no painel.`,
+        `Bem-vindo, ${matchedUser.username}! Seu primeiro login liberou 5 dias de brinde no painel.`,
       )
     } else {
       setWelcomePopup('')
@@ -321,13 +332,44 @@ function App() {
     window.open('https://discord.gg/WvearYF5eC', '_blank', 'noopener,noreferrer')
   }
 
+  function handleCouponRedeem() {
+    if (!isLoggedIn) {
+      setCurrentView('login')
+      return
+    }
+
+    if (currentUsername === DEFAULT_ADMIN.username) {
+      setCouponPopup('Esse cupom de 5% é exclusivo para novos usuários.')
+      return
+    }
+
+    if (currentUser?.discountCouponClaimed) {
+      setCouponPopup(
+        `Você já resgatou seu cupom de 5%: ${getDiscountCouponCode(currentUsername)}.`,
+      )
+      return
+    }
+
+    const updatedUsers = storedUsers.map((user) =>
+      user.username === currentUsername
+        ? { ...user, discountCouponClaimed: true }
+        : user,
+    )
+
+    setStoredUsers(updatedUsers)
+    window.localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updatedUsers))
+    setCouponPopup(
+      `Cupom liberado com sucesso: ${getDiscountCouponCode(currentUsername)}. Use para receber 5% de desconto.`,
+    )
+  }
+
   function handleSubmitReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const message = reviewMessage.trim()
 
     if (!message) {
-      setReviewError('Escreva sua avaliacao antes de enviar.')
+      setReviewError('Escreva sua avaliação antes de enviar.')
       return
     }
 
@@ -357,19 +399,19 @@ function App() {
     const password = String(formData.get('new_password') || '').trim()
 
     if (!username || !password) {
-      setAdminMessage('Preencha usuario e senha para criar um novo acesso.')
+      setAdminMessage('Preencha usuário e senha para criar um novo acesso.')
       return
     }
 
     if (storedUsers.some((user) => user.username.toLowerCase() === username)) {
-      setAdminMessage('Esse usuario ja existe.')
+      setAdminMessage('Esse usuário já existe.')
       return
     }
 
     const updatedUsers = [...storedUsers, { username, password }]
     setStoredUsers(updatedUsers)
     window.localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updatedUsers))
-    setAdminMessage(`Usuario "${username}" criado com sucesso.`)
+    setAdminMessage(`Usuário "${username}" criado com sucesso.`)
     event.currentTarget.reset()
   }
 
@@ -382,7 +424,7 @@ function App() {
     const days = Number(draft)
 
     if (!draft || Number.isNaN(days) || days <= 0) {
-      setAdminMessage('Digite uma quantidade de dias valida para liberar o acesso.')
+      setAdminMessage('Digite uma quantidade de dias válida para liberar o acesso.')
       return
     }
 
@@ -402,20 +444,20 @@ function App() {
     window.localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updatedUsers))
     setAccessDaysDrafts((current) => ({ ...current, [draftKey]: '' }))
     setAdminMessage(
-      `Acesso de "${username}" para ${product === 'spotify' ? 'spotfy' : 'otimizacao'} atualizado para ${days} dia(s).`,
+      `Acesso de "${username}" para ${product === 'spotify' ? 'Spotify' : 'otimização'} atualizado para ${days} dia(s).`,
     )
   }
 
   function handleRevokeUser(username: string) {
     if (username === DEFAULT_ADMIN.username) {
-      setAdminMessage('O usuario administrador principal nao pode ser removido.')
+      setAdminMessage('O usuário administrador principal não pode ser removido.')
       return
     }
 
     const updatedUsers = storedUsers.filter((user) => user.username !== username)
     setStoredUsers(updatedUsers)
     window.localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updatedUsers))
-    setAdminMessage(`Acesso do usuario "${username}" foi cortado.`)
+    setAdminMessage(`Acesso do usuário "${username}" foi cortado.`)
   }
 
   function handleResetAccess(
@@ -437,8 +479,26 @@ function App() {
     setStoredUsers(updatedUsers)
     window.localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updatedUsers))
     setAdminMessage(
-      `Tempo de ${product === 'spotify' ? 'spotfy' : 'otimizacao'} do usuario "${username}" foi zerado.`,
+      `Tempo de ${product === 'spotify' ? 'Spotify' : 'otimização'} do usuário "${username}" foi zerado.`,
     )
+  }
+
+  function handleChangePassword(username: string) {
+    const nextPassword = (passwordDrafts[username] ?? '').trim()
+
+    if (!nextPassword) {
+      setAdminMessage('Digite uma nova senha para alterar o acesso do usuário.')
+      return
+    }
+
+    const updatedUsers = storedUsers.map((user) =>
+      user.username === username ? { ...user, password: nextPassword } : user,
+    )
+
+    setStoredUsers(updatedUsers)
+    window.localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(updatedUsers))
+    setPasswordDrafts((current) => ({ ...current, [username]: '' }))
+    setAdminMessage(`Senha do usuário "${username}" alterada com sucesso.`)
   }
 
   const isAdmin = isLoggedIn && currentUsername === DEFAULT_ADMIN.username
@@ -452,28 +512,42 @@ function App() {
   const hasOptimizationAccess =
     currentUserHasSuperAccess || Boolean(currentUser?.optimizationExpiresAt)
   const spotifyCountdown = currentUserHasSuperAccess
-    ? 'Super Fodastico'
+    ? 'Super Fodástico'
     : formatAccessCountdown(spotifyRemainingMs)
   const optimizationCountdown = currentUserHasSuperAccess
-    ? 'Super Fodastico'
+    ? 'Super Fodástico'
     : formatAccessCountdown(optimizationRemainingMs)
   const isAdminOnline = Date.now() - adminLastSeen <= ADMIN_ACTIVITY_TIMEOUT_MS
   const adminStatus = isAdminOnline ? 'online no site' : 'offline no site'
-  const adminActivityStat = {
-    label: 'admin',
+  const adminActivityStat: PanelStat = {
+    label: 'Admin',
     value: ADMIN_DISPLAY_NAME,
     helper: adminStatus,
+    ctaLabel: 'Resgate aqui',
+    ctaAction: 'coupon',
   }
-  const adminPanelStats = [
+  const supportStat: PanelStat = {
+    label: 'Suporte',
+    value: 'Alguma dúvida?',
+    helper: 'Entre em contato',
+    ctaLabel: 'Tirar dúvidas',
+    ctaHref: 'mailto:scraytbotzin@gmail.com',
+  }
+  const adminPanelStats: PanelStat[] = [
     panelStats[0],
     adminActivityStat,
+    supportStat,
     ...panelStats.slice(1),
   ]
-  const userPanelStats = [
-    { label: 'Usuarios com acesso', value: String(storedUsers.length) },
-    { label: 'Otimizacoes ativas', value: '12' },
+  const userPanelStats: PanelStat[] = [
+    { label: 'Clientes', value: String(storedUsers.length) },
+    { label: 'Produtos entregues', value: '12' },
     adminActivityStat,
+    supportStat,
   ]
+  const filteredUsers = storedUsers.filter((user) =>
+    user.username.toLowerCase().includes(userSearch.trim().toLowerCase()),
+  )
 
   if (isLoggedIn && currentView === 'admin' && isAdmin) {
     return (
@@ -481,8 +555,8 @@ function App() {
         <section className="files-page">
           <div className="files-page__header">
             <div>
-              <p className="eyebrow">Area restrita</p>
-              <h1>Painel admin</h1>
+              <p className="eyebrow">Área restrita</p>
+              <h1>Painel administrativo</h1>
               <div className="social-links">
                 <a
                   className="ghost-button social-support-button"
@@ -526,14 +600,14 @@ function App() {
           <section className="files-placeholder">
             <article className="dashboard-card">
               <p className="eyebrow">Novo acesso</p>
-              <h2>Criar usuarios</h2>
+              <h2>Criar usuários</h2>
               <form className="admin-form" onSubmit={handleCreateUser}>
                 <label className="input-group">
-                  <span>Usuario</span>
+                  <span>Usuário</span>
                   <input
                     type="text"
                     name="new_username"
-                    placeholder="Digite o nome do novo usuario"
+                    placeholder="Digite o nome do novo usuário"
                   />
                 </label>
 
@@ -542,12 +616,12 @@ function App() {
                   <input
                     type="text"
                     name="new_password"
-                    placeholder="Digite a senha do novo usuario"
+                    placeholder="Digite a senha do novo usuário"
                   />
                 </label>
 
                 <button className="primary-button files-main-button" type="submit">
-                  Criar novo usuario
+                  Criar novo usuário
                 </button>
               </form>
 
@@ -555,29 +629,38 @@ function App() {
             </article>
 
             <article className="dashboard-card">
-              <p className="eyebrow">Usuarios cadastrados</p>
+              <p className="eyebrow">Usuários cadastrados</p>
               <h2>Acessos liberados</h2>
+              <label className="user-search" aria-label="Pesquisar usuário">
+                <span className="user-search__icon">🔎</span>
+                <input
+                  type="text"
+                  placeholder="Pesquisar usuário"
+                  value={userSearch}
+                  onChange={(event) => setUserSearch(event.target.value)}
+                />
+              </label>
               <div className="user-list">
-                {storedUsers.map((user) => (
+                {filteredUsers.map((user) => (
                   <div className="user-list__item" key={user.username}>
                     <div className="user-list__info">
                       <strong>{user.username}</strong>
                       <span>
                         {user.username === DEFAULT_ADMIN.username
                           ? 'Administrador'
-                          : 'Usuario'}
+                          : 'Usuário'}
                       </span>
                       <small>
-                        {`spotfy: ${
+                        {`Spotify: ${
                           hasSuperAccess(user.username)
-                            ? 'Super Fodastico'
+                            ? 'Super Fodástico'
                             : formatAdminAccessStatus(user.spotifyExpiresAt, countdownNow)
                         }`}
                       </small>
                       <small>
-                        {`otimizacao: ${
+                        {`Otimização: ${
                           hasSuperAccess(user.username)
-                            ? 'Super Fodastico'
+                            ? 'Super Fodástico'
                             : formatAdminAccessStatus(
                                 user.optimizationExpiresAt,
                                 countdownNow,
@@ -592,7 +675,7 @@ function App() {
                             className="days-input"
                             type="number"
                             min="1"
-                            placeholder="Dias spotfy"
+                            placeholder="Dias do Spotify"
                             value={
                               accessDaysDrafts[
                                 getAccessDraftKey(user.username, 'spotify')
@@ -613,7 +696,7 @@ function App() {
                               handleSetAccessDays(user.username, 'spotify')
                             }
                           >
-                            Definir spotfy
+                            Definir Spotify
                           </button>
                           <button
                             className="ghost-button revoke-button"
@@ -622,13 +705,13 @@ function App() {
                               handleResetAccess(user.username, 'spotify')
                             }
                           >
-                            Zerar spotfy
+                            Zerar Spotify
                           </button>
                           <input
                             className="days-input"
                             type="number"
                             min="1"
-                            placeholder="Dias otimizacao"
+                            placeholder="Dias da otimização"
                             value={
                               accessDaysDrafts[
                                 getAccessDraftKey(user.username, 'optimization')
@@ -649,7 +732,7 @@ function App() {
                               handleSetAccessDays(user.username, 'optimization')
                             }
                           >
-                            Definir otimizacao
+                            Definir otimização
                           </button>
                           <button
                             className="ghost-button revoke-button"
@@ -658,7 +741,26 @@ function App() {
                               handleResetAccess(user.username, 'optimization')
                             }
                           >
-                            Zerar otimizacao
+                            Zerar otimização
+                          </button>
+                          <input
+                            className="days-input"
+                            type="text"
+                            placeholder="Nova senha"
+                            value={passwordDrafts[user.username] ?? ''}
+                            onChange={(event) =>
+                              setPasswordDrafts((current) => ({
+                                ...current,
+                                [user.username]: event.target.value,
+                              }))
+                            }
+                          />
+                          <button
+                            className="ghost-button revoke-button"
+                            type="button"
+                            onClick={() => handleChangePassword(user.username)}
+                          >
+                            Alterar senha
                           </button>
                         </>
                       ) : null}
@@ -673,6 +775,9 @@ function App() {
                     </div>
                   </div>
                 ))}
+                {!filteredUsers.length ? (
+                  <p className="user-list__empty">Nenhum usuário encontrado.</p>
+                ) : null}
               </div>
             </article>
           </section>
@@ -687,7 +792,7 @@ function App() {
         <section className="files-page">
           <div className="files-page__header">
             <div>
-              <p className="eyebrow">Area de arquivos</p>
+              <p className="eyebrow">Área de arquivos</p>
               <h1>Liberar arquivos</h1>
               <div className="social-links">
                 <a
@@ -731,10 +836,10 @@ function App() {
 
           <section className="files-placeholder">
               <article className="dashboard-card">
-                <p className="eyebrow">Configuracao</p>
+                <p className="eyebrow">Configuração</p>
                 <h2>Downloads</h2>
                 <p>
-                  Os melhores arquivos do cenarios estao aqui.
+                  Os melhores arquivos do cenário estão aqui.
                 </p>
 
               <div className="files-actions">
@@ -743,7 +848,7 @@ function App() {
                   type="button"
                   onClick={() => setShowReviewForm(true)}
                 >
-                  avalie aqui
+                  Avalie aqui
                 </button>
 
                 <button
@@ -814,7 +919,7 @@ function App() {
                 {showPackMobilador ? (
                   <div className="files-subactions">
                     <button className="ghost-button" type="button">
-                      REFERENCIAS
+                      REFERÊNCIAS
                     </button>
                     <button className="ghost-button" type="button">
                       PACK MOBILA
@@ -826,14 +931,14 @@ function App() {
 
             <article className="dashboard-card">
               <p className="eyebrow">SETUP SCRAYTX</p>
-              <h2>PC SPECS</h2>
-              <p>Ryzen 7 5700x3d</p>
-              <p>16 GB ram Fury Beast</p>
+              <h2>Especificações do PC</h2>
+              <p>Ryzen 7 5700X3D</p>
+              <p>16 GB de RAM Fury Beast</p>
               <p>NVIDIA GeForce RTX 5090 MSI</p>
               <p>4 TB SSD NVME</p>
               <p>1 TB SATA SSD</p>
               <p>1 TB HD SATA</p>
-              <p className="eyebrow">Perifericos</p>
+              <p className="eyebrow">Periféricos</p>
               <p>AKKO FUN 60 PRO</p>
               <p>Attack Shark x3 pro</p>
               <p>KZ AS 16 PRO X</p>
@@ -847,15 +952,15 @@ function App() {
         {showReviewForm ? (
           <div className="review-modal" role="dialog" aria-modal="true">
             <div className="review-modal__card">
-              <p className="eyebrow">Avaliacao</p>
-              <h2>Conte como foi sua experiencia</h2>
+              <p className="eyebrow">Avaliação</p>
+              <h2>Conte como foi sua experiência</h2>
               <form className="review-form" onSubmit={handleSubmitReview}>
                 <label className="input-group">
-                  <span>Sua avaliacao</span>
+                  <span>Sua avaliação</span>
                   <textarea
                     name="review_message"
                     rows={5}
-                    placeholder="Fala como o produto te ajudou..."
+                    placeholder="Conte como o produto te ajudou..."
                     value={reviewMessage}
                     onChange={(event) => setReviewMessage(event.target.value)}
                   />
@@ -865,7 +970,7 @@ function App() {
 
                 <div className="review-form__actions">
                   <button className="primary-button" type="submit">
-                    Enviar avaliacao
+                    Enviar avaliação
                   </button>
                   <button
                     className="ghost-button"
@@ -893,8 +998,8 @@ function App() {
         <section className="files-page">
           <div className="files-page__header">
             <div>
-              <p className="eyebrow">Solicitacao</p>
-              <h1>Solicitar set discord</h1>
+              <p className="eyebrow">Solicitação</p>
+              <h1>Solicitar set do Discord</h1>
               <p className="showcase-copy">
                 Entre em contato pelo suporte para solicitar seu set no Discord.
               </p>
@@ -919,15 +1024,15 @@ function App() {
               <p className="eyebrow">Pedido</p>
               <h2>Canal de suporte</h2>
               <p>
-                Envie sua solicitacao para <strong>scraytbotzin@gmail.com</strong>{' '}
-                com o usuario usado no painel para agilizar a liberacao.
+                Envie sua solicitação para <strong>scraytbotzin@gmail.com</strong>{' '}
+                com o usuário usado no painel para agilizar a liberação.
               </p>
             </article>
 
             <article className="dashboard-card">
               <p className="eyebrow">Status</p>
               <h2>Atendimento</h2>
-              <p>Solicitacoes respondidas conforme disponibilidade no suporte.</p>
+              <p>Solicitações respondidas conforme disponibilidade no suporte.</p>
             </article>
           </section>
         </section>
@@ -937,7 +1042,7 @@ function App() {
 
   if (!isLoggedIn && currentView === 'login') {
     return (
-      <main className="login-shell">
+      <main className="login-shell login-shell--single">
         <div className="login-background" aria-hidden="true">
           <span className="bg-flare bg-flare-top"></span>
           <span className="bg-flare bg-flare-bottom"></span>
@@ -961,14 +1066,14 @@ function App() {
         </div>
 
         <section className="showcase-panel">
-          <p className="eyebrow">Scraytx Otimizacoes</p>
-          <h1>Bem-vindo ao melhor painel de otimizacao! Confiavel, rapido e eficaz.</h1>
+          <p className="eyebrow">Scraytx Otimizações</p>
+          <h1>Bem-vindo ao melhor painel de otimização! Confiável, rápido e eficaz.</h1>
           <p className="showcase-copy">
             {purchaseTarget === 'spotify'
-              ? 'Faca login para comprar ou renovar o acesso do spotfy.'
+              ? 'Faça login para comprar ou renovar o acesso do Spotify.'
               : purchaseTarget === 'optimization'
-                ? 'Faca login para comprar ou renovar o acesso da otimizacao.'
-                : 'Faca login para continuar no painel.'}
+                ? 'Faça login para comprar ou renovar o acesso da otimização.'
+                : 'Faça login para continuar no painel.'}
           </p>
 
           <div className="status-card">
@@ -976,9 +1081,9 @@ function App() {
               <span className="pulse-dot"></span>
               Temporada ativa
             </div>
-            <strong>Operacao Neon Eclipse</strong>
+            <strong>Operação Neon Eclipse</strong>
             <p>
-              Complete missoes, desbloqueie recompensas exclusivas e retorne ao
+              Complete missões, desbloqueie recompensas exclusivas e retorne ao
               seu squad com tudo sincronizado.
             </p>
           </div>
@@ -1005,9 +1110,9 @@ function App() {
           <div className="login-panel__glow" aria-hidden="true"></div>
           <div className="login-panel__content">
             <div className="login-heading">
-              <p className="eyebrow">Player Access</p>
+              <p className="eyebrow">Acesso do jogador</p>
               <h2 id="login-title">Fazer login</h2>
-              <p>o seu acesso sera liberado no discord apos a compra da otimizacao</p>
+              <p>Seu acesso será liberado no Discord após a compra da otimização.</p>
             </div>
 
             <form className="login-form" onSubmit={handleLogin}>
@@ -1016,7 +1121,7 @@ function App() {
                 <input
                   type="text"
                   name="player"
-                  placeholder="Digite seu e-mail ou gamer tag"
+                  placeholder="Digite seu e-mail ou nome de jogador"
                 />
               </label>
 
@@ -1034,7 +1139,7 @@ function App() {
               <div className="form-row">
                 <label className="checkbox">
                   <input type="checkbox" name="remember" defaultChecked />
-                  <span>Manter sessao ativa</span>
+                  <span>Manter sessão ativa</span>
                 </label>
                 <button
                   className="back-link"
@@ -1065,7 +1170,7 @@ function App() {
             </form>
 
             <p className="signup-link">
-              Novo por aqui? <a href="/">Criar conta e iniciar tutorial</a>
+              Novo por aqui? <a href="/">Criar conta e iniciar o tutorial</a>
             </p>
           </div>
         </section>
@@ -1107,26 +1212,77 @@ function App() {
           </div>
         ) : null}
 
+        {couponPopup ? (
+          <div className="coupon-popup" role="status" aria-live="polite">
+            <div className="coupon-popup__card">
+              <p className="eyebrow">Cupom liberado</p>
+              <h2>Resgate concluído</h2>
+              <p>{couponPopup}</p>
+              <button
+                className="ghost-button"
+                type="button"
+                onClick={() => setCouponPopup('')}
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         <section className="dashboard-hero">
           <div className="dashboard-hero__copy">
-            <p className="eyebrow">Scraytx Otimizacoes</p>
+            <p className="eyebrow">Scraytx Otimizações</p>
             <h1>
               {isLoggedIn
-                ? `seja bem vindo ${getDisplayName(currentUsername)}`
-                : 'ScraytX Otimizacoes'}
+                ? `Seja bem-vindo, ${getDisplayName(currentUsername)}`
+                : 'ScraytX Otimizações'}
             </h1>
             <p className="showcase-copy">
-              Esta cansando da mira tremendo e FPS caindo ne? clica em liberar
-              arquivos e seja feliz!
+              Está cansado da mira tremendo e do FPS caindo? Clique em Comprar
+              agora arquivos e seja feliz!
             </p>
           </div>
+
+          <div className="dashboard-side">
+            {!isLoggedIn ? (
+              <aside className="dashboard-social-card">
+                <span className="dashboard-user__status">Divulgação</span>
+                <strong>Redes oficiais</strong>
+                <div className="dashboard-social-card__links">
+                  <a
+                    className="ghost-button social-support-button"
+                    href="https://www.tiktok.com/@igqzy"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    TikTok
+                  </a>
+                  <a
+                    className="ghost-button social-support-button"
+                    href="https://instagram.com/scraytzin"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Instagram
+                  </a>
+                  <a
+                    className="ghost-button social-support-button"
+                    href="https://www.youtube.com/"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    YouTube
+                  </a>
+                </div>
+              </aside>
+            ) : null}
 
           <div className="dashboard-user">
             <span className="dashboard-user__status">
               <span className="pulse-dot"></span>
-              {isLoggedIn ? 'Sessao ativa' : 'Visitante online'}
+              {isLoggedIn ? 'Sessão ativa' : 'Visitante online'}
             </span>
-            <strong>{isLoggedIn ? getDisplayName(currentUsername) : 'Acesso publico'}</strong>
+            <strong>{isLoggedIn ? getDisplayName(currentUsername) : 'Acesso'}</strong>
             {isLoggedIn ? (
               <button
                 className="primary-button dashboard-action"
@@ -1150,7 +1306,7 @@ function App() {
                 type="button"
                 onClick={() => setCurrentView('discord')}
               >
-                Solicitar set discord
+                Solicitar set do Discord
               </button>
             ) : null}
             {isAdmin ? (
@@ -1159,7 +1315,7 @@ function App() {
                 type="button"
                 onClick={() => setCurrentView('admin')}
               >
-                Painel admin
+                Painel administrativo
               </button>
             ) : null}
             {isLoggedIn ? (
@@ -1167,6 +1323,7 @@ function App() {
                 Sair do painel
               </button>
             ) : null}
+          </div>
           </div>
         </section>
 
@@ -1176,14 +1333,119 @@ function App() {
               <span>{item.label}</span>
               <strong>{item.value}</strong>
               {'helper' in item ? <small>{item.helper}</small> : null}
+              {item.ctaLabel && item.ctaAction === 'coupon' ? (
+                <button
+                  className="ghost-button dashboard-stat__link"
+                  type="button"
+                  onClick={handleCouponRedeem}
+                >
+                  {item.ctaLabel}
+                </button>
+              ) : null}
+              {item.ctaLabel && item.ctaHref ? (
+                <a className="ghost-button dashboard-stat__link" href={item.ctaHref}>
+                  {item.ctaLabel}
+                </a>
+              ) : null}
             </article>
           ))}
         </section>
 
+        {isAdmin ? (
+          <section className="dashboard-grid">
+            <div className="dashboard-card dashboard-card--wide">
+              <div className="dashboard-card__header">
+                <div>
+                  <p className="eyebrow">Controle central</p>
+                  <h2>Visão geral do painel</h2>
+                </div>
+                <span className="dashboard-pill">Online agora</span>
+              </div>
+
+              <div className="dashboard-feed">
+                <div className="feed-item">
+                  <strong>Novo pedido aprovado</strong>
+                  <p>Conta liberada para entrega imediata via Discord.</p>
+                </div>
+                <div className="feed-item">
+                  <strong>Suporte em andamento</strong>
+                  <p>Cliente aguardando confirmação final da configuração.</p>
+                </div>
+                <div className="feed-item">
+                  <strong>Atualização de preset</strong>
+                  <p>Nova versão do pacote competitivo pronta para envio.</p>
+                </div>
+              </div>
+            </div>
+
+            {panelCards.map((card) => (
+              <article className="dashboard-card" key={card.title}>
+                <p className="eyebrow">Módulo</p>
+                <h2>{card.title}</h2>
+                <p>{card.text}</p>
+              </article>
+            ))}
+          </section>
+        ) : (
+          <section className="dashboard-grid dashboard-grid--compact">
+            <article className="dashboard-card">
+              <p className="eyebrow">Spotify</p>
+              <h2>Acesso garantido e seguro</h2>
+              <button
+                className="primary-button files-main-button"
+                type="button"
+                onClick={handleProtectedPurchase}
+              >
+                {isLoggedIn
+                  ? hasSpotifyAccess
+                    ? 'Renovar acesso'
+                    : 'Comprar agora'
+                  : 'Comprar agora'}
+              </button>
+              <div className="access-timer">
+                <span>Relógio de acesso</span>
+                <strong>
+                  {isLoggedIn && hasSpotifyAccess
+                    ? spotifyCountdown
+                    : isLoggedIn
+                      ? 'Nenhum tempo definido pelo administrador'
+                      : 'Faça login para ver seu tempo'}
+                </strong>
+              </div>
+            </article>
+
+            <article className="dashboard-card">
+              <p className="eyebrow">Otimização</p>
+              <h2>Pack liberado no seu painel</h2>
+              <button
+                className="primary-button files-main-button"
+                type="button"
+                onClick={handleProtectedPurchase}
+              >
+                {isLoggedIn
+                  ? hasOptimizationAccess
+                    ? 'Renovar acesso'
+                    : 'Comprar agora'
+                  : 'Comprar agora'}
+              </button>
+              <div className="access-timer">
+                <span>Relógio de acesso</span>
+                <strong>
+                  {isLoggedIn && hasOptimizationAccess
+                    ? optimizationCountdown
+                    : isLoggedIn
+                      ? 'Nenhum tempo definido pelo administrador'
+                      : 'Faça login para ver seu tempo'}
+                </strong>
+              </div>
+            </article>
+          </section>
+        )}
+
         <section className="dashboard-card reviews-panel">
           <div className="dashboard-card__header">
             <div>
-              <p className="eyebrow">Avaliacoes</p>
+              <p className="eyebrow">Avaliações</p>
               <h2>Quem comprou aprovou</h2>
             </div>
             <span className="dashboard-pill">{`${reviews.length} feedbacks`}</span>
@@ -1199,103 +1461,12 @@ function App() {
               ))
             ) : (
               <article className="review-item">
-                <strong>Sem avaliacoes ainda</strong>
-                <p>As avaliacoes enviadas em "avalie aqui" vao aparecer para todos aqui.</p>
+                <strong>Sem avaliações ainda</strong>
+                <p>As avaliações enviadas em "Avalie aqui" vão aparecer para todos aqui.</p>
               </article>
             )}
           </div>
         </section>
-
-        {isAdmin ? (
-          <section className="dashboard-grid">
-            <div className="dashboard-card dashboard-card--wide">
-              <div className="dashboard-card__header">
-                <div>
-                  <p className="eyebrow">Controle central</p>
-                  <h2>Visao geral do painel</h2>
-                </div>
-                <span className="dashboard-pill">Online agora</span>
-              </div>
-
-              <div className="dashboard-feed">
-                <div className="feed-item">
-                  <strong>Novo pedido aprovado</strong>
-                  <p>Conta liberada para entrega imediata via Discord.</p>
-                </div>
-                <div className="feed-item">
-                  <strong>Suporte em andamento</strong>
-                  <p>Cliente aguardando confirmacao final da configuracao.</p>
-                </div>
-                <div className="feed-item">
-                  <strong>Atualizacao de preset</strong>
-                  <p>Nova versao do pacote competitivo pronta para envio.</p>
-                </div>
-              </div>
-            </div>
-
-            {panelCards.map((card) => (
-              <article className="dashboard-card" key={card.title}>
-                <p className="eyebrow">Modulo</p>
-                <h2>{card.title}</h2>
-                <p>{card.text}</p>
-              </article>
-            ))}
-          </section>
-        ) : (
-          <section className="dashboard-grid dashboard-grid--compact">
-            <article className="dashboard-card">
-              <p className="eyebrow">spotfy</p>
-              <h2>acesso garantido e seguro</h2>
-              <button
-                className="primary-button files-main-button"
-                type="button"
-                onClick={handleProtectedPurchase}
-              >
-                {isLoggedIn
-                  ? hasSpotifyAccess
-                    ? 'renovar acesso'
-                    : 'comprar agora'
-                  : 'comprar agora'}
-              </button>
-              <div className="access-timer">
-                <span>Relogio de acesso</span>
-                <strong>
-                  {isLoggedIn && hasSpotifyAccess
-                    ? spotifyCountdown
-                    : isLoggedIn
-                      ? 'Nenhum tempo definido pelo admin'
-                      : 'Faca login para ver seu tempo'}
-                </strong>
-              </div>
-            </article>
-
-            <article className="dashboard-card">
-              <p className="eyebrow">Otimizacao</p>
-              <h2>pack liberado no seu painel</h2>
-              <button
-                className="primary-button files-main-button"
-                type="button"
-                onClick={handleProtectedPurchase}
-              >
-                {isLoggedIn
-                  ? hasOptimizationAccess
-                    ? 'renovar acesso'
-                    : 'comprar agora'
-                  : 'comprar agora'}
-              </button>
-              <div className="access-timer">
-                <span>Relogio de acesso</span>
-                <strong>
-                  {isLoggedIn && hasOptimizationAccess
-                    ? optimizationCountdown
-                    : isLoggedIn
-                      ? 'Nenhum tempo definido pelo admin'
-                      : 'Faca login para ver seu tempo'}
-                </strong>
-              </div>
-            </article>
-          </section>
-        )}
       </main>
     )
   }
