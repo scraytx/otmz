@@ -1,0 +1,88 @@
+:root {
+  --bg: #04070d;
+  --bg-deep: #090f1d;
+  --panel: rgba(10, 13, 24, 0.88);
+  --text-high: #f4f7ff;
+  --text-soft: #b3bfd7;
+  --text-muted: #7f8aa3;
+  --accent: #7f5cff;
+  --accent-strong: rgb(255, 0, 0);
+  --border-strong: rgba(122, 138, 255, 0.2);
+  --heading: Bahnschrift, 'Arial Narrow', 'Trebuchet MS', sans-serif;
+  --body: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+
+  font-family: var(--body);
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--text-soft);
+  background:
+    radial-gradient(circle at top, rgba(24, 34, 62, 0.85), transparent 45%),
+    linear-gradient(180deg, var(--bg-deep), var(--bg));
+  color-scheme: dark;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255, 0, 0, 0.12), transparent 20%),
+    radial-gradient(circle at 80% 0%, rgba(127, 92, 255, 0.14), transparent 24%),
+    linear-gradient(180deg, #070b14, #03050b);
+}
+
+a {
+  transition: color 180ms ease;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1,
+h2,
+strong {
+  font-family: var(--heading);
+  letter-spacing: 0.02em;
+}
+
+h1 {
+  font-size: clamp(2.8rem, 5vw, 5.5rem);
+  line-height: 0.95;
+}
+
+h2 {
+  font-size: clamp(1.9rem, 3vw, 2.6rem);
+  line-height: 1;
+}
+
+p {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
