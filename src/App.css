@@ -817,7 +817,8 @@
 }
 
 .dashboard-social-card__links {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
 
@@ -838,23 +839,26 @@
 }
 
 .ghost-button {
-  padding: 13px 16px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 0, 0, 0.28);
-  background: rgba(255, 0, 0, 0.08);
-  color: var(--text-high);
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 0;
+  background: linear-gradient(135deg, var(--accent), rgb(255, 0, 0));
+  color: #06111b;
   font: inherit;
+  font-weight: 800;
+  letter-spacing: 0.03em;
   cursor: pointer;
   transition:
     transform 180ms ease,
-    background 180ms ease,
-    border-color 180ms ease;
+    box-shadow 180ms ease,
+    filter 180ms ease;
+  box-shadow: 0 20px 45px rgba(255, 0, 0, 0.28);
 }
 
 .ghost-button:hover {
-  transform: translateY(-1px);
-  background: rgba(255, 0, 0, 0.14);
-  border-color: rgba(255, 0, 0, 0.42);
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+  box-shadow: 0 26px 55px rgba(255, 0, 0, 0.36);
 }
 
 .dashboard-action {
@@ -973,6 +977,10 @@
   gap: 20px;
 }
 
+.files-page--downloads .creator-spotlight {
+  display: none;
+}
+
 .files-page__header {
   display: flex;
   align-items: flex-start;
@@ -1018,6 +1026,176 @@
   gap: 16px;
 }
 
+.creator-spotlight {
+  position: relative;
+  grid-column: 1 / -1;
+  order: 3;
+  gap: 24px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    radial-gradient(circle at top right, rgba(255, 0, 0, 0.1), transparent 26%),
+    radial-gradient(circle at left center, rgba(255, 255, 255, 0.04), transparent 32%),
+    linear-gradient(135deg, rgba(14, 18, 32, 0.78), rgba(8, 11, 20, 0.72));
+}
+
+.creator-spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(120deg, transparent 0%, rgba(255, 255, 255, 0.06) 22%, transparent 44%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 36%);
+  pointer-events: none;
+}
+
+.creator-spotlight__hero,
+.creator-spotlight__grid,
+.creator-spotlight__footer {
+  position: relative;
+  z-index: 1;
+}
+
+.creator-spotlight__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 0.8fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.creator-spotlight__copy {
+  display: grid;
+  gap: 12px;
+}
+
+.creator-spotlight__copy h2 {
+  max-width: 14ch;
+  font-size: clamp(2rem, 4vw, 3.4rem);
+  line-height: 0.95;
+}
+
+.creator-spotlight__copy p:last-child {
+  max-width: 68ch;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.creator-spotlight__badge {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 20px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02)),
+    rgba(255, 255, 255, 0.01);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 18px 40px rgba(0, 0, 0, 0.24);
+}
+
+.creator-spotlight__badge-label,
+.creator-spotlight__panel span {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+
+.creator-spotlight__badge strong,
+.creator-spotlight__panel strong {
+  color: var(--text-high);
+  font-family: var(--heading);
+}
+
+.creator-spotlight__badge small {
+  color: var(--text-soft);
+  font-size: 0.92rem;
+}
+
+.creator-spotlight__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.creator-spotlight__panel {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+  backdrop-filter: blur(12px);
+}
+
+.creator-spotlight__panel p {
+  line-height: 1.6;
+}
+
+.creator-spotlight__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.creator-spotlight__footer .files-main-button {
+  width: auto;
+  flex: 1 1 180px;
+}
+
+.creator-spotlight__setup {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.creator-spotlight__setup-header {
+  display: grid;
+  gap: 8px;
+}
+
+.creator-spotlight__setup-header span,
+.creator-spotlight__spec-card span {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+
+.creator-spotlight__setup-header strong {
+  color: var(--text-high);
+  font-family: var(--heading);
+}
+
+.creator-spotlight__specs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.creator-spotlight__spec-card {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(10, 13, 24, 0.28);
+}
+
+.creator-spotlight__spec-card p {
+  margin: 0;
+}
+
+.tutorial-card + .dashboard-card:not(.creator-spotlight) {
+  display: none;
+}
+
+
 .files-actions {
   display: grid;
   gap: 10px;
@@ -1049,6 +1227,44 @@
 .review-form {
   display: grid;
   gap: 16px;
+}
+
+.review-rating {
+  display: grid;
+  gap: 10px;
+}
+
+.review-rating__label {
+  color: var(--text-high);
+  font-size: 0.95rem;
+}
+
+.review-rating__stars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.review-rating__star {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.28);
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    transform 180ms ease,
+    color 180ms ease;
+}
+
+.review-rating__star:hover,
+.review-rating__star--active {
+  color: #ffd04d;
+}
+
+.review-rating__star:hover {
+  transform: translateY(-1px);
 }
 
 .review-form textarea {
@@ -1101,8 +1317,19 @@
   gap: 12px;
 }
 
+.review-item__meta {
+  display: grid;
+  gap: 6px;
+}
+
 .review-item strong {
   color: var(--text-high);
+}
+
+.review-item__stars {
+  color: #ffd04d;
+  font-size: 1rem;
+  letter-spacing: 0.14em;
 }
 
 .review-item p {
@@ -1361,6 +1588,12 @@
   .dashboard-grid,
   .files-placeholder,
   .reviews-list {
+    grid-template-columns: 1fr;
+  }
+
+  .creator-spotlight__hero,
+  .creator-spotlight__grid,
+  .creator-spotlight__specs {
     grid-template-columns: 1fr;
   }
 
