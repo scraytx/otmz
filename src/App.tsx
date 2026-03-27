@@ -20,6 +20,7 @@ type ReviewRecord = {
   message: string
   rating: number
   createdAt: number
+  
 }
 
 type PanelStat = {
